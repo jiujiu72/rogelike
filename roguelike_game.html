@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素肉鸽传说</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #1a1a2e;
+            font-family: 'Microsoft YaHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: #eee;
+        }
+        #gameContainer {
+            position: relative;
+            width: 1200px;
+            height: 700px;
+            background: #16213e;
+            border: 4px solid #0f3460;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .ui-layer > * { pointer-events: auto; }
+        
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(22, 33, 62, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .menu-title {
+            font-size: 48px;
+            font-weight: bold;
+            color: #e94560;
+            text-shadow: 0 0 20px #e94560;
+            margin-bottom: 40px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .menu-btn {
+            padding: 15px 50px;
+            margin: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #e94560, #0f3460);
+            border: 2px solid #e94560;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .menu-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px #e94560;
+        }
+        
+        .class-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            padding: 20px;
+            max-width: 1100px;
+        }
+        .class-card {
+            background: rgba(15, 52, 96, 0.8);
+            border: 2px solid #0f3460;
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .class-card:hover {
+            border-color: #e94560;
+            transform: translateY(-5px);
+        }
+        .class-card.selected {
+            border-color: #e94560;
+            background: rgba(233, 69, 96, 0.2);
+        }
+        .class-icon {
+            font-size: 40px;
+            margin: 10px 0;
+        }
+        .class-name {
+            font-size: 16px;
+            font-weight: bold;
+            color: #e94560;
+            margin-bottom: 8px;
+        }
+        .class-stats {
+            font-size: 11px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        
+        .hud { padding: 10px; }
+        .hud-solo {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+        }
+        .hud-dual-left {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+        }
+        .hud-dual-right {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 50%;
+            text-align: right;
+        }
+        .stat-bar {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            gap: 10px;
+        }
+        .stat-label {
+            width: 60px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .bar-container {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #555;
+        }
+        .bar-fill { height: 100%; transition: width 0.3s; }
+        .health-bar { background: linear-gradient(90deg, #e74c3c, #c0392b); }
+        .mana-bar { background: linear-gradient(90deg, #3498db, #2980b9); }
+        .exp-bar { background: linear-gradient(90deg, #f39c12, #d68910); }
+        .stat-text { font-size: 11px; color: #aaa; }
+        
+        .skill-bar {
+            position: absolute;
+            bottom: 20px;
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+        }
+        .skill-bar.left { left: 20px; }
+        .skill-bar.right { right: 20px; }
+        .skill-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #555;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+        }
+        .skill-slot.ready { border-color: #3498db; }
+        .skill-slot.cooldown { border-color: #e74c3c; }
+        .skill-icon { font-size: 24px; }
+        .skill-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 10px;
+            color: #888;
+        }
+        .cooldown-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            transition: height 0.1s;
+        }
+        
+        .player-info {
+            position: absolute;
+            top: 100px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+        .player-info.left { left: 10px; }
+        .player-info.right { right: 10px; text-align: right; }
+        
+        .upgrade-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            padding: 20px;
+            max-width: 800px;
+        }
+        .upgrade-card {
+            background: linear-gradient(135deg, #1a1a2e, #0f3460);
+            border: 2px solid #e94560;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upgrade-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+        }
+        .upgrade-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #e94560;
+            margin-bottom: 10px;
+        }
+        .upgrade-desc {
+            font-size: 13px;
+            color: #ccc;
+            line-height: 1.5;
+        }
+        
+        .wave-indicator {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 20px;
+            color: #f39c12;
+            font-weight: bold;
+        }
+        .timer {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 16px;
+            color: #aaa;
+        }
+        .split-line {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 2px;
+            height: 100%;
+            background: #e94560;
+            display: none;
+        }
+        .controls-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: #666;
+        }
+        .gameover-stats {
+            font-size: 18px;
+            color: #ccc;
+            margin-bottom: 30px;
+            text-align: center;
+            line-height: 2;
+        }
+        .shop-items {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            padding: 20px;
+            max-width: 900px;
+        }
+        .shop-item {
+            background: rgba(15, 52, 96, 0.8);
+            border: 2px solid #f39c12;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .shop-item:hover { transform: scale(1.05); }
+        .shop-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .shop-price { color: #f39c12; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1200" height="700"></canvas>
+        <div class="ui-layer">
+            <div id="hudSolo" class="hud hud-solo" style="display:none">
+                <div class="stat-bar"><span class="stat-label" style="color:#e74c3c">生命</span>
+                    <div class="bar-container"><div id="healthBar1" class="bar-fill health-bar" style="width:100%"></div></div>
+                    <span id="healthText1" class="stat-text">100/100</span>
+                </div>
+                <div class="stat-bar"><span class="stat-label" style="color:#3498db">魔力</span>
+                    <div class="bar-container"><div id="manaBar1" class="bar-fill mana-bar" style="width:100%"></div></div>
+                    <span id="manaText1" class="stat-text">50/50</span>
+                </div>
+                <div class="stat-bar"><span class="stat-label" style="color:#f39c12">经验</span>
+                    <div class="bar-container"><div id="expBar1" class="bar-fill exp-bar" style="width:0%"></div></div>
+                    <span id="expText1" class="stat-text">Lv.1 0/100</span>
+                </div>
+            </div>
+            <div id="hudDualLeft" class="hud hud-dual-left" style="display:none">
+                <div class="stat-bar"><span class="stat-label" style="color:#e74c3c">生命</span>
+                    <div class="bar-container"><div id="healthBar1" class="bar-fill health-bar" style="width:100%"></div></div>
+                    <span id="healthText1" class="stat-text">100/100</span>
+                </div>
+                <div class="stat-bar"><span class="stat-label" style="color:#3498db">魔力</span>
+                    <div class="bar-container"><div id="manaBar1" class="bar-fill mana-bar" style="width:100%"></div></div>
+                    <span id="manaText1" class="stat-text">50/50</span>
+                </div>
+            </div>
+            <div id="hudDualRight" class="hud hud-dual-right" style="display:none">
+                <div class="stat-bar" style="justify-content:flex-end">
+                    <span id="healthText2" class="stat-text">100/100</span>
+                    <div class="bar-container"><div id="healthBar2" class="bar-fill health-bar" style="width:100%"></div></div>
+                    <span class="stat-label" style="color:#e74c3c">生命</span>
+                </div>
+                <div class="stat-bar" style="justify-content:flex-end">
+                    <span id="manaText2" class="stat-text">50/50</span>
+                    <div class="bar-container"><div id="manaBar2" class="bar-fill mana-bar" style="width:100%"></div></div>
+                    <span class="stat-label" style="color:#3498db">魔力</span>
+                </div>
+            </div>
+            <div id="waveIndicator" class="wave-indicator" style="display:none">第 1 波</div>
+            <div id="timer" class="timer" style="display:none">游戏时间: 00:00</div>
+            <div id="skillBar1" class="skill-bar left" style="display:none"></div>
+            <div id="skillBar2" class="skill-bar right" style="display:none"></div>
+            <div id="playerInfo1" class="player-info left" style="display:none">
+                <div><strong id="playerClassName1">战士</strong> Lv.<span id="playerLevel1">1</span></div>
+                <div>攻击: <span id="playerAtk1">10</span> | 防御: <span id="playerDef1">5</span></div>
+                <div>暴击: <span id="playerCrit1">5</span>% | 闪避: <span id="playerDodge1">5</span>%</div>
+                <div>金币: <span id="playerGold1">0</span></div>
+            </div>
+            <div id="playerInfo2" class="player-info right" style="display:none">
+                <div>Lv.<span id="playerLevel2">1</span> <strong id="playerClassName2">战士</strong></div>
+                <div><span id="playerAtk2">10</span> | 攻击</div>
+                <div><span id="playerCrit2">5</span>% | 暴击</div>
+                <div><span id="playerGold2">0</span> | 金币</div>
+            </div>
+            <div id="splitLine" class="split-line"></div>
+            <div id="controlsHint" class="controls-hint" style="display:none">
+                玩家1: WASD移动, 空格攻击, 1-4技能 | 玩家2: 方向键移动, 0攻击, 7-0技能 | ESC暂停
+            </div>
+        </div>
+        
+        <div id="mainMenu" class="menu-screen">
+            <div class="menu-title">像素肉鸽传说</div>
+            <button class="menu-btn" onclick="game.startSoloMode()">单人无尽模式</button>
+            <button class="menu-btn" onclick="game.startDualMode()">本地双人模式</button>
+            <button class="menu-btn" onclick="game.showSettings()">游戏设置</button>
+        </div>
+        
+        <div id="classSelectScreen" class="menu-screen" style="display:none">
+            <div class="menu-title" style="font-size:32px">选择你的职业</div>
+            <div id="classGrid" class="class-grid"></div>
+            <div style="margin-top:20px">
+                <button class="menu-btn" onclick="game.confirmClass()">确认选择</button>
+                <button class="menu-btn" onclick="game.showMainMenu()">返回</button>
+            </div>
+        </div>
+        
+        <div id="levelupScreen" class="menu-screen" style="display:none">
+            <div class="menu-title" style="font-size:32px">等级提升!</div>
+            <div id="upgradeOptions" class="upgrade-options"></div>
+        </div>
+        
+        <div id="pauseMenu" class="menu-screen" style="display:none">
+            <div class="menu-title" style="font-size:32px">游戏暂停</div>
+            <button class="menu-btn" onclick="game.resumeGame()">继续游戏</button>
+            <button class="menu-btn" onclick="game.showShop()">商店</button>
+            <button class="menu-btn" onclick="game.showSettings()">设置</button>
+            <button class="menu-btn" onclick="game.quitToMenu()">返回主菜单</button>
+        </div>
+        
+        <div id="settingsMenu" class="menu-screen" style="display:none">
+            <div class="menu-title" style="font-size:32px">游戏设置</div>
+            <div style="background:rgba(15,52,96,0.8);padding:30px;border-radius:12px;min-width:400px">
+                <div style="margin:15px 0"><label style="display:block;margin-bottom:8px">音效音量</label>
+                    <input type="range" id="sfxVolume" min="0" max="100" value="70" style="width:100%">
+                </div>
+                <div style="margin:15px 0"><label style="display:block;margin-bottom:8px">背景音乐</label>
+                    <input type="range" id="bgmVolume" min="0" max="100" value="50" style="width:100%">
+                </div>
+            </div>
+            <div style="margin-top:20px">
+                <button class="menu-btn" onclick="game.saveSettings()">保存设置</button>
+                <button class="menu-btn" onclick="game.hideSettings()">返回</button>
+            </div>
+        </div>
+        
+        <div id="shopScreen" class="menu-screen" style="display:none">
+            <div class="menu-title" style="font-size:32px">神秘商店</div>
+            <div style="color:#f39c12;font-size:20px;margin-bottom:15px">金币: <span id="shopGold">0</span></div>
+            <div id="shopItems" class="shop-items"></div>
+            <button class="menu-btn" onclick="game.closeShop()">关闭商店</button>
+        </div>
+        
+        <div id="gameoverScreen" class="menu-screen" style="display:none">
+            <div class="menu-title" style="color:#e74c3c">游戏结束</div>
+            <div id="gameoverStats" class="gameover-stats"></div>
+            <button class="menu-btn" onclick="game.restartGame()">再来一局</button>
+            <button class="menu-btn" onclick="game.showMainMenu()">返回主菜单</button>
+        </div>
+    </div>
+
+    <script>
+        class RoguelikeGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.width = 1200; this.height = 700;
+                
+                this.gameState = 'menu';
+                this.gameMode = 'solo';
+                this.isPaused = false;
+                this.gameTime = 0;
+                this.wave = 1;
+                this.waveTimer = 0;
+                this.difficulty = 1;
+                
+                this.players = [];
+                this.enemies = [];
+                this.projectiles = [];
+                this.particles = [];
+                this.items = [];
+                this.damageNumbers = [];
+                
+                this.keys = {};
+                this.mouse = { x:0, y:0 };
+                
+                this.classes = this.createClasses();
+                this.upgradePool = this.createUpgradePool();
+                this.shopItems = this.createShopItems();
+                
+                this.plugins = new Map();
+                this.hooks = {};
+                
+                this.init();
+            }
+            
+            init() {
+                this.setupEvents();
+                this.renderClassCards();
+                this.gameLoop();
+            }
+            
+            setupEvents() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    if (e.key === 'Escape') {
+                        if (this.gameState === 'playing') this.togglePause();
+                        else if (this.gameState === 'paused') this.resumeGame();
+                    }
+                });
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+                this.canvas.addEventListener('mousemove', (e) => {
+                    const r = this.canvas.getBoundingClientRect();
+                    this.mouse.x = e.clientX - r.left;
+                    this.mouse.y = e.clientY - r.top;
+                });
+            }
+            
+            createClasses() {
+                const S = (h,m,a,d,s,cc,cd,dc,bc) => ({
+                    maxHealth:h, maxMana:m, attack:a, defense:d, speed:s,
+                    critChance:cc, critDamage:cd, dodgeChance:dc, blockChance:bc,
+                    health:h, mana:m
+                });
+                
+                const skill = (n,k,c,m,d,e) => ({
+                    name:n, key:k, cooldown:c, manaCost:m, description:d, effect:e, currentCooldown:0
+                });
+                
+                return {
+                    warrior: {
+                        name:'战士', icon:'⚔️', color:'#e74c3c',
+                        baseStats:S(150,40,12,8,3.5,5,1.5,5,15),
+                        growth:{health:20,mana:3,attack:2,defense:1.5,speed:0.1},
+                        attackType:'melee', attackRange:60,
+                        skills:{
+                            active:[
+                                skill('战吼','1',8,15,'攻击+50% 5秒',(p,g)=>{
+                                    p.tempBuffs.push({type:'attackBoost',value:0.5,duration:300,maxDuration:300});
+                                    g.showFloat(p.x,p.y-30,'战吼!','#e74c3c');
+                                }),
+                                skill('冲锋','2',6,10,'冲向敌人150%伤害',(p,g)=>{
+                                    const n = g.findNearest(p);
+                                    if(n){
+                                        const a = Math.atan2(n.y-p.y,n.x-p.x);
+                                        p.x += Math.cos(a)*100; p.y += Math.sin(a)*100;
+                                        g.damage(p,n,p.stats.attack*1.5);
+                                    }
+                                })
+                            ],
+                            passive:[{name:'钢铁意志',desc:'生命每降10%防御+3'}]
+                        }
+                    },
+                    mage: {
+                        name:'法师', icon:'🧙', color:'#9b59b6',
+                        baseStats:S(80,120,18,3,3.2,8,1.8,8,0),
+                        growth:{health:10,mana:15,attack:3,defense:0.5,speed:0.1},
+                        attackType:'magic', attackRange:250,
+                        skills:{
+                            active:[
+                                skill('火球术','1',3,20,'发射火球200%伤害',(p,g)=>{
+                                    const a = p.getAngle();
+                                    g.proj.push({x:p.x,y:p.y,vx:Math.cos(a)*8,vy:Math.sin(a)*8,
+                                        dmg:p.stats.attack*2,type:'player',owner:p,r:12,color:'#e74c3c',life:120});
+                                }),
+                                skill('冰霜新星','2',10,35,'冻结周围敌人',(p,g)=>{
+                                    g.enemies.forEach(e=>{
+                                        if(g.dist(p,e)<150){
+                                            e.frozen=180; e.speed*=0.3;
+                                            g.damage(p,e,p.stats.attack*0.8);
+                                        }
+                                    });
+                                })
+                            ],
+                            passive:[{name:'魔力涌动',desc:'消耗魔力增强攻击'}]
+                        }
+                    },
+                    archer: {
+                        name:'弓箭手', icon:'🏹', color:'#27ae60',
+                        baseStats:S(90,60,14,4,4.5,12,1.6,15,0),
+                        growth:{health:12,mana:6,attack:2.5,defense:0.8,speed:0.2},
+                        attackType:'ranged', attackRange:350,
+                        skills:{
+                            active:[
+                                skill('多重射击','1',5,15,'射出5支箭',(p,g)=>{
+                                    const ba = p.getAngle();
+                                    for(let i=-2;i<=2;i++){
+                                        const a = ba+i*0.15;
+                                        g.proj.push({x:p.x,y:p.y,vx:Math.cos(a)*10,vy:Math.sin(a)*10,
+                                            dmg:p.stats.attack*0.8,type:'player',owner:p,r:6,color:'#27ae60',life:90});
+                                    }
+                                }),
+                                skill('穿刺箭','2',8,20,'穿透箭矢',(p,g)=>{
+                                    const a = p.getAngle();
+                                    g.proj.push({x:p.x,y:p.y,vx:Math.cos(a)*12,vy:Math.sin(a)*12,
+                                        dmg:p.stats.attack*1.5,type:'pierce',owner:p,r:8,color:'#f39c12',
+                                        life:120,pierce:true,hit:new Set()});
+                                })
+                            ],
+                            passive:[{name:'疾风步',desc:'移动时闪避+10%'}]
+                        }
+                    },
+                    rogue: {
+                        name:'盗贼', icon:'🗡️', color:'#34495e',
+                        baseStats:S(75,50,16,3,5,20,2,20,0),
+                        growth:{health:8,mana:5,attack:2.8,defense:0.5,speed:0.2},
+                        attackType:'melee', attackRange:50,
+                        skills:{
+                            active:[
+                                skill('暗影打击','1',4,12,'下次必定暴击',(p,g)=>{
+                                    p.tempBuffs.push({type:'crit',duration:1,maxDuration:1});
+                                }),
+                                skill('烟雾弹','2',12,25,'隐身5秒',(p,g)=>{
+                                    p.invisible=300;
+                                    p.tempBuffs.push({type:'speed',value:0.5,duration:300,maxDuration:300});
+                                })
+                            ],
+                            passive:[{name:'背刺',desc:'背后攻击暴击+30%'}]
+                        }
+                    },
+                    knight: {
+                        name:'骑士', icon:'🛡️', color:'#f39c12',
+                        baseStats:S(120,70,10,10,3.3,5,1.4,5,25),
+                        growth:{health:15,mana:8,attack:1.5,defense:2,speed:0.1},
+                        attackType:'melee', attackRange:55,
+                        skills:{
+                            active:[
+                                skill('神圣护盾','1',15,30,'获得50%生命护盾',(p,g)=>{
+                                    p.shield = p.stats.maxHealth*0.5;
+                                    p.maxShield = p.shield;
+                                }),
+                                skill('正义审判','2',8,25,'嘲讽周围敌人',(p,g)=>{
+                                    g.enemies.forEach(e=>{
+                                        if(g.dist(p,e)<120){
+                                            g.damage(p,e,p.stats.attack*1.2);
+                                            e.taunt=p; e.tauntTime=180;
+                                        }
+                                    });
+                                })
+                            ],
+                            passive:[{name:'坚守',desc:'低血量格挡+20%'}]
+                        }
+                    },
+                    summoner: {
+                        name:'召唤师', icon:'🐉', color:'#8e44ad',
+                        baseStats:S(85,100,8,4,3.5,5,1.5,8,0),
+                        growth:{health:10,mana:12,attack:1,defense:0.8,speed:0.1},
+                        attackType:'magic', attackRange:200,
+                        skills:{
+                            active:[
+                                skill('召唤精灵','1',20,40,'召唤精灵30秒',(p,g)=>{
+                                    if(!p.pets)p.pets=[];
+                                    if(p.pets.length<3){
+                                        p.pets.push({x:p.x+(Math.random()-0.5)*50,y:p.y+(Math.random()-0.5)*50,
+                                            hp:50+p.level*10,maxHp:50+p.level*10,atk:p.stats.attack*0.5,
+                                            spd:3,cd:0,life:1800,color:'#8e44ad'});
+                                    }
+                                }),
+                                skill('献祭','2',10,20,'献祭精灵恢复生命',(p,g)=>{
+                                    if(p.pets&&p.pets.length>0){
+                                        p.pets.pop();
+                                        p.stats.health = Math.min(p.stats.health+30,p.stats.maxHealth);
+                                        p.tempBuffs.push({type:'attackBoost',value:0.3,duration:300,maxDuration:300});
+                                    }
+                                })
+                            ],
+                            passive:[{name:'灵魂链接',desc:'每只宠物减伤10%'}]
+                        }
+                    },
+                    assassin: {
+                        name:'刺客', icon:'🗡️', color:'#2c3e50',
+                        baseStats:S(70,55,20,2,5.5,25,2.2,18,0),
+                        growth:{health:7,mana:5,attack:3.5,defense:0.4,speed:0.25},
+                        attackType:'melee', attackRange:45,
+                        skills:{
+                            active:[
+                                skill('影遁','1',12,20,'隐身3秒下次300%伤害',(p,g)=>{
+                                    p.invisible=180;
+                                    p.tempBuffs.push({type:'assassin',value:3,duration:180,maxDuration:180});
+                                }),
+                                skill('刀扇','2',6,25,'向周围投掷飞刀',(p,g)=>{
+                                    for(let i=0;i<8;i++){
+                                        const a=(i/8)*Math.PI*2;
+                                        g.proj.push({x:p.x,y:p.y,vx:Math.cos(a)*7,vy:Math.sin(a)*7,
+                                            dmg:p.stats.attack*0.7,type:'player',owner:p,r:5,color:'#bdc3c7',life:60});
+                                    }
+                                })
+                            ],
+                            passive:[{name:'致命一击',desc:'低血量敌人必定暴击'}]
+                        }
+                    },
+                    priest: {
+                        name:'牧师', icon:'✝️', color:'#ecf0f1',
+                        baseStats:S(100,90,9,6,3.3,5,1.4,5,5),
+                        growth:{health:12,mana:10,attack:1.2,defense:1,speed:0.1},
+                        attackType:'magic', attackRange:180,
+                        skills:{
+                            active:[
+                                skill('神圣治愈','1',8,25,'恢复40%生命',(p,g)=>{
+                                    const h=p.stats.maxHealth*0.4;
+                                    p.stats.health = Math.min(p.stats.health+h,p.stats.maxHealth);
+                                    g.showFloat(p.x,p.y-30,`+${Math.floor(h)}`,'#2ecc71');
+                                }),
+                                skill('群体治愈','2',15,40,'治愈周围友军25%',(p,g)=>{
+                                    g.players.forEach(pl=>{
+                                        if(g.dist(p,pl)<150){
+                                            const h=pl.stats.maxHealth*0.25;
+                                            pl.stats.health = Math.min(pl.stats.health+h,pl.stats.maxHealth);
+                                            g.showFloat(pl.x,pl.y-30,`+${Math.floor(h)}`,'#2ecc71');
+                                        }
+                                    });
+                                })
+                            ],
+                            passive:[{name:'神圣祝福',desc:'用技能后攻击回血'}]
+                        }
+                    },
+                    barbarian: {
+                        name:'野蛮人', icon:'🪓', color:'#d35400',
+                        baseStats:S(130,35,15,5,3.8,10,1.7,8,10),
+                        growth:{health:18,mana:3,attack:3,defense:1,speed:0.15},
+                        attackType:'melee', attackRange:65,
+                        skills:{
+                            active:[
+                                skill('狂暴','1',25,20,'攻击+80%受伤+50%',(p,g)=>{
+                                    p.tempBuffs.push({type:'berserk',atk:0.8,take:0.5,duration:600,maxDuration:600});
+                                    g.showFloat(p.x,p.y-30,'狂暴!','#d35400');
+                                }),
+                                skill('旋风斩','2',6,15,'旋转攻击周围敌人',(p,g)=>{
+                                    g.enemies.forEach(e=>{
+                                        if(g.dist(p,e)<80)g.damage(p,e,p.stats.attack*1.2);
+                                    });
+                                })
+                            ],
+                            passive:[{name:'嗜血',desc:'击杀恢复15%生命'}]
+                        }
+                    },
+                    engineer: {
+                        name:'工程师', icon:'⚙️', color:'#7f8c8d',
+                        baseStats:S(95,80,11,6,3.4,8,1.5,6,5),
+                        growth:{health:11,mana:9,attack:1.8,defense:1.2,speed:0.1},
+                        attackType:'ranged', attackRange:220,
+                        skills:{
+                            active:[
+                                skill('放置陷阱','1',5,15,'放置减速陷阱',(p,g)=>{
+                                    g.items.push({x:p.x,y:p.y,type:'trap',owner:p,
+                                        dmg:p.stats.attack*1.5,r:30,color:'#7f8c8d',life:600,armed:true});
+                                }),
+                                skill('召唤炮台','2',15,30,'召唤炮台15秒',(p,g)=>{
+                                    if(!p.turrets)p.turrets=[];
+                                    if(p.turrets.length<2){
+                                        p.turrets.push({x:p.x+30,y:p.y,hp:80+p.level*5,maxHp:80+p.level*5,
+                                            atk:p.stats.attack*0.6,range:200,cd:0,life:900,color:'#95a5a6'});
+                                    }
+                                })
+                            ],
+                            passive:[{name:'机械精通',desc:'陷阱炮台伤害+30%'}]
+                        }
+                    }
+                };
+            }
+            
+            createUpgradePool() {
+                return [
+                    {name:'生命强化',desc:'最大生命+20',type:'stat',stat:'maxHealth',val:20},
+                    {name:'魔力扩展',desc:'最大魔力+15',type:'stat',stat:'maxMana',val:15},
+                    {name:'攻击强化',desc:'攻击力+3',type:'stat',stat:'attack',val:3},
+                    {name:'防御提升',desc:'防御力+2',type:'stat',stat:'defense',val:2},
+                    {name:'速度提升',desc:'移动速度+0.3',type:'stat',stat:'speed',val:0.3},
+                    {name:'暴击精通',desc:'暴击几率+5%',type:'stat',stat:'critChance',val:5},
+                    {name:'暴击伤害',desc:'暴击伤害+15%',type:'stat',stat:'critDamage',val:0.15},
+                    {name:'闪避提升',desc:'闪避几率+4%',type:'stat',stat:'dodgeChance',val:4},
+                    {name:'生命恢复',desc:'每秒恢复1%生命',type:'passive',effect:'regenHp'},
+                    {name:'魔力恢复',desc:'每秒恢复2点魔力',type:'passive',effect:'regenMp'},
+                    {name:'攻击吸血',desc:'攻击吸血10%',type:'passive',effect:'lifesteal'},
+                    {name:'经验加速',desc:'经验+25%',type:'passive',effect:'expBoost'},
+                    {name:'金币加成',desc:'金币+30%',type:'passive',effect:'goldBoost'}
+                ];
+            }
+            
+            createShopItems() {
+                return [
+                    {name:'生命药水',desc:'恢复50生命',price:30,effect:{stat:'health',val:50}},
+                    {name:'大生命药水',desc:'恢复全部生命',price:80,effect:{stat:'healthPercent',val:1}},
+                    {name:'魔力药水',desc:'恢复30魔力',price:25,effect:{stat:'mana',val:30}},
+                    {name:'攻击强化',desc:'攻击+50% 10秒',price:50,effect:{type:'atkBoost',val:0.5,duration:600}},
+                    {name:'速度强化',desc:'速度+50% 10秒',price:40,effect:{type:'spdBoost',val:0.5,duration:600}},
+                    {name:'护盾卷轴',desc:'30%生命护盾',price:60,effect:{type:'shield',val:0.3}},
+                    {name:'永久攻击',desc:'永久+5攻击',price:150,effect:{stat:'attack',val:5}},
+                    {name:'永久生命',desc:'永久+30生命',price:120,effect:{stat:'maxHealth',val:30}},
+                    {name:'经验书',desc:'立即获得100经验',price:80,effect:{type:'exp',val:100}},
+                    {name:'复活羽毛',desc:'死亡自动复活',price:200,effect:{type:'revive',val:0.5}}
+                ];
+            }
+            
+            renderClassCards() {
+                const grid = document.getElementById('classGrid');
+                grid.innerHTML = '';
+                Object.entries(this.classes).forEach(([k,c])=>{
+                    const card = document.createElement('div');
+                    card.className = 'class-card';
+                    card.dataset.class = k;
+                    card.innerHTML = `
+                        <div class="class-icon">${c.icon}</div>
+                        <div class="class-name">${c.name}</div>
+                        <div class="class-stats">
+                            生命:${c.baseStats.maxHealth} 攻击:${c.baseStats.attack}<br>
+                            防御:${c.baseStats.defense} 速度:${c.baseStats.speed}
+                        </div>
+                    `;
+                    card.onclick = () => this.selectClass(k);
+                    grid.appendChild(card);
+                });
+            }
+            
+            selectClass(k) {
+                document.querySelectorAll('.class-card').forEach(c=>c.classList.remove('selected'));
+                document.querySelector(`[data-class="${k}"]`).classList.add('selected');
+                this.selectedClass = k;
+            }
+            
+            confirmClass() {
+                if(!this.selectedClass){alert('请选择职业!');return;}
+                if(this.gameMode==='dual'){
+                    if(!this.p1Class){
+                        this.p1Class=this.selectedClass;
+                        this.showFloat(this.width/2,this.height/2,'玩家2请选择','#f39c12');
+                        this.selectedClass=null;
+                        return;
+                    }else{
+                        this.p2Class=this.selectedClass;
+                    }
+                }
+                this.hideAll();
+                this.startGame();
+            }
+            
+            startSoloMode() {
+                this.gameMode='solo';
+                this.p1Class=this.p2Class=this.selectedClass=null;
+                document.getElementById('mainMenu').style.display='none';
+                document.getElementById('classSelectScreen').style.display='flex';
+            }
+            
+            startDualMode() {
+                this.gameMode='dual';
+                this.p1Class=this.p2Class=this.selectedClass=null;
+                document.getElementById('mainMenu').style.display='none';
+                document.getElementById('classSelectScreen').style.display='flex';
+                this.showFloat(this.width/2,this.height/2,'玩家1请选择','#e94560');
+            }
+            
+            startGame() {
+                this.gameState='playing';
+                this.isPaused=false;
+                this.gameTime=0;
+                this.wave=1;
+                this.waveTimer=0;
+                this.difficulty=1;
+                
+                this.enemies=[];
+                this.proj=[];
+                this.particles=[];
+                this.items=[];
+                this.damageNumbers=[];
+                this.players=[];
+                
+                const c1 = this.gameMode==='dual'?this.p1Class:this.selectedClass;
+                const c2 = this.p2Class;
+                
+                this.createPlayer(1,c1);
+                if(this.gameMode==='dual')this.createPlayer(2,c2);
+                
+                this.updateHUD();
+                this.updateSkillBar();
+                
+                document.getElementById('controlsHint').style.display='block';
+                document.getElementById('waveIndicator').style.display='block';
+                document.getElementById('timer').style.display='block';
+                
+                if(this.gameMode==='dual'){
+                    document.getElementById('hudDualLeft').style.display='block';
+                    document.getElementById('hudDualRight').style.display='block';
+                    document.getElementById('splitLine').style.display='block';
+                    document.getElementById('playerInfo1').style.display='block';
+                    document.getElementById('playerInfo2').style.display='block';
+                    document.getElementById('skillBar1').style.display='flex';
+                    document.getElementById('skillBar2').style.display='flex';
+                }else{
+                    document.getElementById('hudSolo').style.display='block';
+                    document.getElementById('playerInfo1').style.display='block';
+                    document.getElementById('skillBar1').style.display='flex';
+                }
+            }
+            
+            createPlayer(n,ck) {
+                const c = this.classes[ck];
+                const p = {
+                    num:n, classKey:ck, className:c.name, classData:c,
+                    level:1, exp:0, expNext:100, gold:0, kills:0,
+                    x:n===1?this.width*0.3:this.width*0.7, y:this.height/2, r:18,
+                    stats:JSON.parse(JSON.stringify(c.baseStats)),
+                    baseStats:JSON.parse(JSON.stringify(c.baseStats)),
+                    attackType:c.attackType, attackRange:c.attackRange, cd:0,
+                    skills:{
+                        active:c.skills.active.map(s=>({...s,currentCooldown:0})),
+                        passive:[...c.skills.passive]
+                    },
+                    tempBuffs:[], invisible:0, shield:0, maxShield:0,
+                    moving:false, faceAngle:0, pets:[], turrets:[],
+                    canRevive:false, reviveHp:0,
+                    expBoost:0, goldBoost:0, rangeBoost:0, cdReduction:0,
+                    lifesteal:0, regenHp:0, regenMp:0
+                };
+                p.stats.health=p.stats.maxHealth;
+                p.stats.mana=p.stats.maxMana;
+                p.getAngle=()=>{
+                    if(this.gameMode==='dual'){
+                        const n=this.findNearest(p);
+                        if(n)return Math.atan2(n.y-p.y,n.x-p.x);
+                        return 0;
+                    }
+                    return Math.atan2(this.mouse.y-p.y,this.mouse.x-p.x);
+                };
+                this.players.push(p);
+            }
+            
+            getCtrl(n) {
+                return {
+                    1:{up:'w',down:'s',left:'a',right:'d',atk:' ',skills:['1','2','3','4']},
+                    2:{up:'arrowup',down:'arrowdown',left:'arrowleft',right:'arrowright',atk:'0',skills:['7','8','9','0']}
+                }[n];
+            }
+            
+            update() {
+                if(this.gameState!=='playing'||this.isPaused)return;
+                
+                this.gameTime++;
+                this.updateTimer();
+                this.updateWave();
+                
+                this.players.forEach(p=>this.updatePlayer(p));
+                this.enemies.forEach(e=>this.updateEnemy(e));
+                this.enemies=this.enemies.filter(e=>e.hp>0);
+                
+                this.updateProj();
+                this.updateParticles();
+                this.updateItems();
+                this.updateDamageNumbers();
+                
+                this.checkCollision();
+                this.updateHUD();
+                this.updateSkillBar();
+                this.checkGameOver();
+            }
+            
+            updatePlayer(p) {
+                const c = this.getCtrl(p.num);
+                let dx=0,dy=0;
+                if(this.keys[c.up])dy-=1;
+                if(this.keys[c.down])dy+=1;
+                if(this.keys[c.left])dx-=1;
+                if(this.keys[c.right])dx+=1;
+                
+                if(dx&&dy){dx*=0.707;dy*=0.707;}
+                
+                let spdMod=1;
+                p.tempBuffs.forEach(b=>{if(b.type==='speed'||b.type==='spdBoost')spdMod+=b.value;});
+                
+                p.moving=dx||dy;
+                const spd=p.stats.speed*spdMod;
+                p.x+=dx*spd; p.y+=dy*spd;
+                
+                p.x=Math.max(p.r,Math.min(this.width-p.r,p.x));
+                p.y=Math.max(p.r,Math.min(this.height-p.r,p.y));
+                
+                if(dx||dy)p.faceAngle=Math.atan2(dy,dx);
+                
+                if(this.keys[c.atk]&&p.cd<=0){
+                    this.playerAtk(p);
+                    p.cd=20;
+                }
+                if(p.cd>0)p.cd--;
+                
+                this.handleSkill(p);
+                
+                if(p.invisible>0)p.invisible--;
+                p.tempBuffs=p.tempBuffs.filter(b=>{b.duration--;return b.duration>0;});
+                
+                if(this.gameTime%60===0){
+                    if(p.regenHp>0){
+                        const h=p.stats.maxHealth*p.regenHp;
+                        p.stats.health=Math.min(p.stats.health+h,p.stats.maxHealth);
+                    }
+                    if(p.regenMp>0){
+                        p.stats.mana=Math.min(p.stats.mana+p.regenMp,p.stats.maxMana);
+                    }
+                }
+                
+                if(this.gameTime%120===0){
+                    p.stats.mana=Math.min(p.stats.mana+2,p.stats.maxMana);
+                }
+                
+                if(p.pets){
+                    p.pets=p.pets.filter(pet=>{
+                        pet.life--;
+                        if(pet.life<=0)return false;
+                        if(this.dist(p,pet)>80){
+                            const a=Math.atan2(p.y-pet.y,p.x-pet.x);
+                            pet.x+=Math.cos(a)*pet.spd;
+                            pet.y+=Math.sin(a)*pet.spd;
+                        }
+                        if(pet.cd<=0){
+                            const n=this.findNearest(pet);
+                            if(n&&this.dist(pet,n)<100){
+                                this.damage(p,n,pet.atk);
+                                pet.cd=40;
+                            }
+                        }
+                        if(pet.cd>0)pet.cd--;
+                        return true;
+                    });
+                }
+                
+                if(p.turrets){
+                    p.turrets=p.turrets.filter(t=>{
+                        t.life--;
+                        if(t.life<=0)return false;
+                        if(t.cd<=0){
+                            const n=this.findNearest(t);
+                            if(n&&this.dist(t,n)<t.range){
+                                const a=Math.atan2(n.y-t.y,n.x-t.x);
+                                this.proj.push({x:t.x,y:t.y,vx:Math.cos(a)*6,vy:Math.sin(a)*6,
+                                    dmg:t.atk,type:'player',owner:p,r:5,color:'#95a5a6',life:90});
+                                t.cd=30;
+                            }
+                        }
+                        if(t.cd>0)t.cd--;
+                        return true;
+                    });
+                }
+                
+                p.stats.health=Math.max(0,Math.min(p.stats.maxHealth,p.stats.health));
+                p.stats.mana=Math.max(0,Math.min(p.stats.maxMana,p.stats.mana));
+            }
+            
+            playerAtk(p) {
+                const angle=p.getAngle();
+                let dmg=p.stats.attack;
+                
+                p.tempBuffs.forEach(b=>{
+                    if(b.type==='attackBoost'||b.type==='atkBoost')dmg*=(1+b.value);
+                    if(b.type==='berserk')dmg*=(1+b.atk);
+                    if(b.type==='assassin')dmg*=b.value;
+                });
+                
+                if(p.attackType==='melee'){
+                    const range=p.attackRange*(1+p.rangeBoost);
+                    this.enemies.forEach(e=>{
+                        if(this.dist(p,e)<range){
+                            const ea=Math.atan2(e.y-p.y,e.x-p.x);
+                            const ad=Math.abs(this.normAngle(ea-angle));
+                            if(ad<Math.PI/3)this.damage(p,e,dmg);
+                        }
+                    });
+                }else{
+                    const sp=p.attackType==='ranged'?10:7;
+                    this.proj.push({x:p.x,y:p.y,vx:Math.cos(angle)*sp,vy:Math.sin(angle)*sp,
+                        dmg:dmg,type:'player',owner:p,
+                        r:p.attackType==='magic'?10:6,
+                        color:p.attackType==='magic'?'#9b59b6':'#27ae60',life:120});
+                }
+            }
+            
+            damage(attacker,target,dmg) {
+                if(target.stats){
+                    if(Math.random()*100<target.stats.dodgeChance){
+                        this.showFloat(target.x,target.y-20,'闪避!','#3498db');
+                        return;
+                    }
+                    if(Math.random()*100<target.stats.blockChance){
+                        this.showFloat(target.x,target.y-20,'格挡!','#f39c12');
+                        dmg*=0.3;
+                    }
+                }
+                
+                let isCrit=false;
+                let cd=1;
+                
+                if(attacker.stats){
+                    if(attacker.tempBuffs.some(b=>b.type==='crit')){
+                        isCrit=true; cd=attacker.stats.critDamage;
+                    }else if(Math.random()*100<attacker.stats.critChance){
+                        isCrit=true; cd=attacker.stats.critDamage;
+                    }
+                }
+                
+                if(isCrit)dmg*=cd;
+                
+                if(target.stats&&target.stats.defense){
+                    const red=Math.min(0.5,target.stats.defense*0.02);
+                    dmg*=(1-red);
+                }
+                
+                if(target.tempBuffs){
+                    target.tempBuffs.forEach(b=>{
+                        if(b.type==='berserk')dmg*=(1+b.take);
+                    });
+                }
+                
+                if(target.shield&&target.shield>0){
+                    const sd=Math.min(target.shield,dmg);
+                    target.shield-=sd;
+                    dmg-=sd;
+                    if(target.shield<=0)this.showFloat(target.x,target.y-40,'护盾破碎!','#f39c12');
+                }
+                
+                dmg=Math.max(1,Math.floor(dmg));
+                
+                if(target.hp!==undefined)target.hp-=dmg;
+                else if(target.stats)target.stats.health-=dmg;
+                
+                if(isCrit)this.showFloat(target.x,target.y-20,dmg.toString(),'#e94560',true);
+                else this.showFloat(target.x,target.y-20,dmg.toString(),'#fff');
+                
+                if(attacker.lifesteal>0&&attacker.stats){
+                    const h=Math.floor(dmg*attacker.lifesteal);
+                    if(h>0){
+                        attacker.stats.health=Math.min(attacker.stats.health+h,attacker.stats.maxHealth);
+                        this.showFloat(attacker.x,attacker.y-30,`+${h}`,'#2ecc71');
+                    }
+                }
+                
+                if((target.hp!==undefined&&target.hp<=0)||
+                    (target.stats&&target.stats.health<=0)){
+                    this.onKill(attacker,target);
+                }
+            }
+            
+            onKill(attacker,enemy) {
+                if(attacker.stats&&attacker.classKey==='barbarian'){
+                    const h=attacker.stats.maxHealth*0.15;
+                    attacker.stats.health=Math.min(attacker.stats.health+h,attacker.stats.maxHealth);
+                    this.showFloat(attacker.x,attacker.y-30,`+${Math.floor(h)}`,'#2ecc71');
+                }
+                
+                const exp=(enemy.exp||10)*(1+(attacker.expBoost||0));
+                this.items.push({x:enemy.x+(Math.random()-0.5)*20,y:enemy.y+(Math.random()-0.5)*20,
+                    type:'exp',val:Math.floor(exp),owner:attacker,r:8,color:'#f39c12',life:600});
+                
+                if(Math.random()<0.7){
+                    const gold=(enemy.gold||5)*(1+(attacker.goldBoost||0));
+                    this.items.push({x:enemy.x+(Math.random()-0.5)*30,y:enemy.y+(Math.random()-0.5)*30,
+                        type:'gold',val:Math.floor(gold),r:6,color:'#f1c40f',life:600});
+                }
+                
+                if(attacker.kills!==undefined)attacker.kills++;
+            }
+            
+            updateEnemy(e) {
+                if(e.stunned&&e.stunned>0){e.stunned--;return;}
+                if(e.frozen&&e.frozen>0){e.frozen--;return;}
+                if(e.tauntTime&&e.tauntTime>0){e.tauntTime--;if(e.tauntTime<=0)e.taunt=null;}
+                
+                let target=e.taunt;
+                if(!target){
+                    let minD=Infinity;
+                    this.players.forEach(p=>{
+                        if(p.invisible>0)return;
+                        const d=this.dist(e,p);
+                        if(d<minD){minD=d;target=p;}
+                    });
+                }
+                
+                if(!target)return;
+                
+                const a=Math.atan2(target.y-e.y,target.x-e.x);
+                const d=this.dist(e,target);
+                
+                if(d>e.range){
+                    e.x+=Math.cos(a)*e.speed;
+                    e.y+=Math.sin(a)*e.speed;
+                }
+                
+                e.x=Math.max(e.r,Math.min(this.width-e.r,e.x));
+                e.y=Math.max(e.r,Math.min(this.height-e.r,e.y));
+                
+                if(d<e.range&&e.cd<=0){
+                    this.enemyAtk(e,target);
+                    e.cd=e.atkSpd;
+                }
+                if(e.cd>0)e.cd--;
+            }
+            
+            enemyAtk(e,target) {
+                if(e.atkType==='melee'){
+                    this.damage(e,target,e.atk);
+                }else{
+                    const a=Math.atan2(target.y-e.y,target.x-e.x);
+                    this.proj.push({x:e.x,y:e.y,vx:Math.cos(a)*5,vy:Math.sin(a)*5,
+                        dmg:e.atk,type:'enemy',owner:e,r:8,color:e.color||'#e74c3c',life:120});
+                }
+            }
+            
+            updateProj() {
+                this.proj=this.proj.filter(p=>{
+                    p.x+=p.vx; p.y+=p.vy;
+                    p.life--;
+                    
+                    if(p.x<0||p.x>this.width||p.y<0||p.y>this.height||p.life<=0)return false;
+                    
+                    if(p.type==='player'||p.type==='pierce'){
+                        for(const e of this.enemies){
+                            if(p.hit&&p.hit.has(e))continue;
+                            if(this.collide(p,e)){
+                                this.damage(p.owner,e,p.dmg);
+                                if(!p.pierce)return false;
+                                if(p.hit)p.hit.add(e);
+                            }
+                        }
+                    }else if(p.type==='enemy'){
+                        for(const pl of this.players){
+                            if(this.collide(p,pl)){
+                                this.damage(p.owner,pl,p.dmg);
+                                return false;
+                            }
+                        }
+                    }
+                    
+                    return true;
+                });
+            }
+            
+            updateParticles() {
+                this.particles=this.particles.filter(p=>{
+                    p.life--;
+                    return p.life>0;
+                });
+            }
+            
+            updateItems() {
+                this.items=this.items.filter(i=>{
+                    i.life--;
+                    
+                    if(i.type==='trap'&&i.armed){
+                        for(const e of this.enemies){
+                            if(this.collide(i,e)){
+                                this.damage(i.owner,e,i.dmg);
+                                e.speed*=0.5;
+                                i.armed=false;
+                                return false;
+                            }
+                        }
+                        return i.life>0;
+                    }
+                    
+                    for(const p of this.players){
+                        if(this.collide(i,p)){
+                            this.pickup(p,i);
+                            return false;
+                        }
+                    }
+                    
+                    return i.life>0;
+                });
+            }
+            
+            pickup(p,item) {
+                switch(item.type){
+                    case 'exp':
+                        this.addExp(p,item.val);
+                        break;
+                    case 'gold':
+                        p.gold+=item.val;
+                        this.showFloat(p.x,p.y-30,`+${item.val}金币`,'#f1c40f');
+                        break;
+                }
+            }
+            
+            addExp(p,amount) {
+                p.exp+=amount;
+                while(p.exp>=p.expNext){
+                    p.exp-=p.expNext;
+                    this.levelUp(p);
+                }
+            }
+            
+            levelUp(p) {
+                p.level++;
+                p.expNext=Math.floor(100*Math.pow(1.2,p.level-1));
+                
+                const c=p.classData;
+                p.stats.maxHealth+=c.growth.health;
+                p.stats.health=p.stats.maxHealth;
+                p.stats.maxMana+=c.growth.mana;
+                p.stats.mana=p.stats.maxMana;
+                p.stats.attack+=c.growth.attack;
+                p.stats.defense+=c.growth.defense;
+                p.stats.speed+=c.growth.speed;
+                
+                this.showUpgrade(p);
+            }
+            
+            showUpgrade(p) {
+                this.isPaused=true;
+                this.upgradingPlayer=p;
+                
+                const available=[...this.upgradePool];
+                const selected=[];
+                for(let i=0;i<3&&available.length>0;i++){
+                    const idx=Math.floor(Math.random()*available.length);
+                    selected.push(available.splice(idx,1)[0]);
+                }
+                
+                const container=document.getElementById('upgradeOptions');
+                container.innerHTML='';
+                
+                selected.forEach(u=>{
+                    const card=document.createElement('div');
+                    card.className='upgrade-card';
+                    card.innerHTML=`<div class="upgrade-name">${u.name}</div><div class="upgrade-desc">${u.desc}</div>`;
+                    card.onclick=()=>this.applyUpgrade(p,u);
+                    container.appendChild(card);
+                });
+                
+                document.getElementById('levelupScreen').style.display='flex';
+            }
+            
+            applyUpgrade(p,u) {
+                if(u.type==='stat'){
+                    p.stats[u.stat]+=u.val;
+                    if(u.stat==='maxHealth')p.stats.health=p.stats.maxHealth;
+                    if(u.stat==='maxMana')p.stats.mana=p.stats.maxMana;
+                }else if(u.type==='passive'){
+                    switch(u.effect){
+                        case 'regenHp':p.regenHp+=0.01;break;
+                        case 'regenMp':p.regenMp+=2;break;
+                        case 'lifesteal':p.lifesteal+=0.1;break;
+                        case 'expBoost':p.expBoost+=0.25;break;
+                        case 'goldBoost':p.goldBoost+=0.3;break;
+                    }
+                }
+                
+                document.getElementById('levelupScreen').style.display='none';
+                this.isPaused=false;
+                this.showFloat(p.x,p.y-50,'升级!','#e94560');
+            }
+            
+            updateWave() {
+                this.waveTimer++;
+                const target=5+Math.floor(this.wave*1.5);
+                
+                if(this.enemies.length<target&&this.waveTimer%60===0){
+                    this.spawnEnemy();
+                }
+                
+                if(this.waveTimer%1800===0){
+                    this.wave++;
+                    this.difficulty=1+this.wave*0.15;
+                    this.showFloat(this.width/2,this.height/2,`第${this.wave}波!`,'#e94560');
+                    document.getElementById('waveIndicator').textContent=`第 ${this.wave} 波`;
+                }
+            }
+            
+            spawnEnemy() {
+                const side=Math.floor(Math.random()*4);
+                let x,y;
+                switch(side){
+                    case 0:x=Math.random()*this.width;y=-30;break;
+                    case 1:x=this.width+30;y=Math.random()*this.height;break;
+                    case 2:x=Math.random()*this.width;y=this.height+30;break;
+                    case 3:x=-30;y=Math.random()*this.height;break;
+                }
+                
+                const types=[
+                    {name:'史莱姆',hp:30,atk:5,spd:1.5,r:15,color:'#27ae60',
+                        range:40,atkSpd:60,atkType:'melee',exp:8,gold:3},
+                    {name:'骷髅',hp:50,atk:8,spd:2,r:18,color:'#bdc3c7',
+                        range:50,atkSpd:50,atkType:'melee',exp:12,gold:5},
+                    {name:'哥布林',hp:40,atk:10,spd:2.5,r:14,color:'#16a085',
+                        range:150,atkSpd:80,atkType:'ranged',exp:15,gold:6},
+                    {name:'蝙蝠',hp:20,atk:6,spd:4,r:12,color:'#8e44ad',
+                        range:35,atkSpd:40,atkType:'melee',exp:6,gold:2},
+                    {name:'兽人',hp:80,atk:15,spd:1.2,r:22,color:'#d35400',
+                        range:55,atkSpd:70,atkType:'melee',exp:25,gold:10}
+                ];
+                
+                const idx=Math.min(
+                    Math.floor(Math.random()*Math.min(types.length,2+Math.floor(this.wave/2))),
+                    types.length-1
+                );
+                
+                const t=types[idx];
+                const dm=this.difficulty;
+                
+                this.enemies.push({
+                    ...t,
+                    hp:Math.floor(t.hp*dm),
+                    maxHp:Math.floor(t.hp*dm),
+                    atk:Math.floor(t.atk*dm),
